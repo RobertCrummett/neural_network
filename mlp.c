@@ -233,7 +233,6 @@ node_t *create_random_gaussian_array(unsigned size) {
 	return create_array_with_function(size, create_random_gaussian_node);
 }
 
-
 node_t *forward_pass(node_t *x, node_t *w, node_t *b, node_t *t) {
 	/* First layer forward propagation. */
 	node_t *out[OUTPUT_SIZE];
@@ -246,7 +245,7 @@ node_t *forward_pass(node_t *x, node_t *w, node_t *b, node_t *t) {
 			sum = create_addition_node(sum, temp);
 		}
 		sum = create_addition_node(sum, &b[j]);
-		out[j] = create_relu_node(sum);
+		out[j] = create_tanh_node(sum);
 	}
 
 	/* Compute MSE loss. */
@@ -265,9 +264,8 @@ node_t *forward_pass(node_t *x, node_t *w, node_t *b, node_t *t) {
 	return loss;
 }
 
-void assert_gradient_of_parameter_is_correct(node_t *parameter, node_t *x, node_t *w, node_t *b, node_t *t) {
+void test_gradient(node_t *parameter, node_t *x, node_t *w, node_t *b, node_t *t) {
 	const float eps = 1e-3f;
-	const float tolerance = 1e-2f;
 
 	float loss_minus, loss_plus;
 	unsigned mark = mark_stack();
@@ -299,9 +297,6 @@ void assert_gradient_of_parameter_is_correct(node_t *parameter, node_t *x, node_
 	} pop_stack_to_mark(mark); /* Clean up everything. */
 
 	printf("%e\t%e\t%e\n", analytic_gradient, numerical_gradient, fabsf(analytic_gradient - numerical_gradient));
-	// fflush(stdout);
-	// ASSERT(fabsf(analytic_gradient - numerical_gradient) < tolerance,
-	// "compute_numerical_gradient_of_paramater: numerical and analytic derivatives differ\n");
 }
 
 int main(void) {
@@ -316,9 +311,9 @@ int main(void) {
 
 	node_t *t = create_constant_array(OUTPUT_SIZE, 1.0f); /* Target output. */
 
-	/* Training. */
-	float learning_rate = 0.05f;
-	float eps = 1e-4f;
+	/* Training loop. */
+	float learning_rate = 0.1f;
+
 	for (unsigned step = 0; step < TRAINING_STEPS; step++) {
 
  		/* All nodes after this point are temporary. */
@@ -327,8 +322,8 @@ int main(void) {
 		/* -------------------------------------------------- */
 
 		/* Test gradient */
-		assert_gradient_of_parameter_is_correct(&w[0], x, w, b, t);
-		assert_gradient_of_parameter_is_correct(&w[0], x, w, b, t);
+		test_gradient(&w[0], x, w, b, t);
+		test_gradient(&b[0], x, w, b, t);
 
 		/* -------------------------------------------------- */
 		
@@ -340,7 +335,7 @@ int main(void) {
 		/* Backpropagation. */
 		update_gradients();
 
-		/* Update layer one. */
+		/* Update layer one by gradient descent. */
 		for (unsigned j = 0; j < OUTPUT_SIZE; j++) {
 			for (unsigned i = 0; i < INPUT_SIZE; i++) {
 				w[i + j * INPUT_SIZE].data -= learning_rate * w[i + j * INPUT_SIZE].grad;
